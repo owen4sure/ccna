@@ -64,6 +64,7 @@ function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(
 function read(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function derive(p){return crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']).then(function(b){return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(P.salt),iterations:P.it,hash:'SHA-256'},b,{name:'AES-GCM',length:256},true,['decrypt'])})}
 function unlock(key){return crypto.subtle.decrypt({name:'AES-GCM',iv:b64(P.iv)},key,b64(P.data)).then(function(buf){return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()})}
+function keep(k){return crypto.subtle.exportKey('raw',k).then(function(r){try{sessionStorage.setItem('ccna_k',u2b(new Uint8Array(r)))}catch(e){}})}
 function show(html){document.open();document.write(html);document.close()}
 function ask(){f.hidden=false;pw.focus()}
 if(!window.crypto||!crypto.subtle||typeof DecompressionStream==='undefined'){f.hidden=false;go.disabled=true;say('這個瀏覽器太舊，請更新後再開。');return}
@@ -71,7 +72,7 @@ f.addEventListener('submit',function(e){
   e.preventDefault();var key;go.disabled=true;say('開啟中…',true);
   derive(pw.value).then(function(k){key=k;return unlock(k)}).then(function(html){
     if(rm.checked){return crypto.subtle.exportKey('raw',key).then(function(r){store(LS,u2b(new Uint8Array(r)));show(html)})}
-    store(LS,null);show(html);
+    store(LS,null);keep(key).then(function(){show(html)});
   }).catch(function(){go.disabled=false;say('密碼不對，再試一次。');pw.select()});
 });
 var saved=read(LS);
